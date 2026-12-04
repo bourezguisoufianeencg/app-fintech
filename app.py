@@ -21,18 +21,74 @@ st.set_page_config(
 )
 
 # Initialisation BDD et Modèle IA en cache
-init_db()
+from sqlalchemy.exc import OperationalError
 
-@st.cache_resource
-def get_scoring_engine(cout_fp=20, cout_fn=1000):
-    return train_credit_scoring_model(cout_fp=cout_fp, cout_fn=cout_fn)
+def init_db():
+    try:
+        Base.metadata.create_all(bind=engine, checkfirst=True)
+    except OperationalError:
+        pass
 
-if "scoring_bundle" not in st.session_state:
-    st.session_state["scoring_bundle"] = get_scoring_engine()
+    db = SessionLocal()
+    try:
+        if db.query(Country).count() == 0:
+            maroc = Country(country_code=504, country_alpha2="MA", country_alpha3="MAR", country_name="Maroc")
+            france = Country(country_code=250, country_alpha2="FR", country_alpha3="FRA", country_name="France")
+            db.add_all([maroc, france])
+            db.commit()
 
-# Gestion de l'authentification
-if "user" not in st.session_state:
-    st.session_state["user"] = None
+            inst1 = Institution(
+                institution_name="Banque Atlas Financement",
+                country_id=maroc.country_id,
+                institution_address="Avenue Mohammed V, Rabat",
+                institution_website="https://atlas-finance.ma",
+                institution_email="credit@atlas-finance.ma",
+                institution_phone="+212 5 37 00 00 00"
+            )
+            inst2 = Institution(
+                institution_name="Crédit Horizon Europe",
+                country_id=france.country_id,
+                institution_address="12 Rue de la Paix, Paris",
+                institution_website="https://horizon-credit.fr",
+                institution_email="contact@horizon-credit.fr",
+                institution_phone="+33 1 40 00 00 00"
+            )
+            db.add_all([inst1, inst2])
+            db.commit()
+
+            users = [
+                User(
+                    username="admin",
+                    full_name="Administrateur Système",
+                    email="admin@scoring.app",
+                    password_hash=hash_password("admin123"),
+                    role="admin",
+                    is_active=True
+                ),
+                User(
+                    username="creancier",
+                    full_name="Analyste Crédit (Atlas)",
+                    email="analyste@atlas-finance.ma",
+                    password_hash=hash_password("creancier123"),
+                    role="creancier",
+                    institution_id=inst1.institution_id,
+                    is_active=True
+                ),
+                User(
+                    username="demandeur",
+                    full_name="Karim Benali",
+                    email="karim.benali@email.com",
+                    password_hash=hash_password("demandeur123"),
+                    role="demandeur",
+                    is_active=True
+                ),
+            ]
+            db.add_all(users)
+            db.commit()
+    except Exception:
+        db.rollback()
+    finally:
+        db.close()
 
 
 def login_page():
