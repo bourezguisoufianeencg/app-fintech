@@ -519,7 +519,13 @@ def view_admin(user_info):
 # ==============================================================================
 # ROUTAGE PRINCIPAL
 # ==============================================================================
-if st.session_state["user"] is None:
+if "user" not in st.session_state:
+    st.session_state["user"] = None
+
+if st.session_state.get("user") is None:
+    login_page()
+else:
+    u = st.session_state["user"]
     login_page()
 else:
     u = st.session_state["user"]
